@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AuraMax Zenith</string>
+    
+    
+    <!-- Navigation -->
+    <string name="tab_scan">Escanear</string>
+    <string name="tab_transform">Transformar</string>
+    <string name="tab_results">Resultados</string>
+    <string name="tab_history">Historial</string>
+
+    <!-- Scan Screen -->
+    <string name="scan_title">AURAMAX</string>
+    <string name="scan_subtitle">ZENITH</string>
+    <string name="scan_button_front">TOMA FOTO FRONTAL</string>
+    <string name="scan_button_side">TOMA FOTO LATERAL</string>
+    <string name="scan_analyze">ANALIZAR ESTRUCTURA</string>
+    <string name="scan_loading">ANALIZANDO ESTRUCTURA FACIAL</string>
+
+    <!-- Results Screen -->
+    <string name="res_god_tier">NIVEL DIOS</string>
+    <string name="res_share">COMPARTIR RESULTADO</string>
+    
+    <!-- Share Intent -->
+    <string name="share_text">¡Obtuve un %.1f/10 (%s) en AuraMax-Zenith! 👁️🔥 ¿Puedes superar mi mandíbula y simetría?</string>
+</resources>

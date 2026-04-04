@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AuraMax Zenith</string>
+    
+    <!-- Navigation -->
+    <string name="tab_scan">Scan</string>
+    <string name="tab_transform">Transform</string>
+    <string name="tab_results">Results</string>
+    <string name="tab_history">History</string>
+
+    <!-- Scan Screen -->
+    <string name="scan_title">AURAMAX</string>
+    <string name="scan_subtitle">ZENITH</string>
+    <string name="scan_button_front">TAKE FRONT PHOTO</string>
+    <string name="scan_button_side">TAKE SIDE PHOTO</string>
+    <string name="scan_analyze">ANALYZE STRUCTURE</string>
+    <string name="scan_loading">ANALYZING FACIAL STRUCTURE</string>
+
+    <!-- Results Screen -->
+    <string name="res_god_tier">GOD TIER</string>
+    <string name="res_share">SHARE RESULT</string>
+    
+    <!-- Share Intent -->
+    <string name="share_text">I scored %.1f/10 (%s) on AuraMax-Zenith! 👁️🔥 Can you beat my jawline and symmetry?</string>
+</resources>
