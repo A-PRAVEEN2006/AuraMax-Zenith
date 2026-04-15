@@ -9,13 +9,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 data class ScanHistory(
     val id: Int = 0,
+    val gender: String,
     val dateTimestamp: Long = System.currentTimeMillis(),
     val overallScore: Float,
     val potentialScore: Float,
     val jawlineScore: Float,
     val cheekbonesScore: Float,
     val masculinityScore: Float,
+    val beautyScore: Float,
     val skinQualityScore: Float,
+    val hairQualityScore: Float,
     val adviceJson: String
 )
 
@@ -23,7 +26,7 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
 
     companion object {
         private const val DATABASE_NAME = "auramax_history.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         const val TABLE_SCANS = "scans"
 
         // Single instance of flows to mirror Room's reactive streams
@@ -33,13 +36,16 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
     override fun onCreate(db: SQLiteDatabase) {
         val createTable = ("CREATE TABLE " + TABLE_SCANS + "("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "gender TEXT,"
                 + "dateTimestamp INTEGER,"
                 + "overallScore REAL,"
                 + "potentialScore REAL,"
                 + "jawlineScore REAL,"
                 + "cheekbonesScore REAL,"
                 + "masculinityScore REAL,"
+                + "beautyScore REAL,"
                 + "skinQualityScore REAL,"
+                + "hairQualityScore REAL,"
                 + "adviceJson TEXT" + ")")
         db.execSQL(createTable)
     }
@@ -52,13 +58,16 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
     fun insertScan(scan: ScanHistory) {
         val db = this.writableDatabase
         val values = ContentValues().apply {
+            put("gender", scan.gender)
             put("dateTimestamp", scan.dateTimestamp)
             put("overallScore", scan.overallScore)
             put("potentialScore", scan.potentialScore)
             put("jawlineScore", scan.jawlineScore)
             put("cheekbonesScore", scan.cheekbonesScore)
             put("masculinityScore", scan.masculinityScore)
+            put("beautyScore", scan.beautyScore)
             put("skinQualityScore", scan.skinQualityScore)
+            put("hairQualityScore", scan.hairQualityScore)
             put("adviceJson", scan.adviceJson)
         }
         db.insert(TABLE_SCANS, null, values)
@@ -75,20 +84,30 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         val scanList = mutableListOf<ScanHistory>()
         val query = "SELECT * FROM $TABLE_SCANS ORDER BY dateTimestamp DESC"
         val db = this.readableDatabase
-        val cursor = db.rawQuery(query, null)
+        val cursor = try {
+            db.rawQuery(query, null)
+        } catch (e: Exception) {
+            // If table missing columns, drop and recreate
+            db.execSQL("DROP TABLE IF EXISTS $TABLE_SCANS")
+            onCreate(db)
+            db.rawQuery(query, null)
+        }
 
         if (cursor.moveToFirst()) {
             do {
                 scanList.add(
                     ScanHistory(
                         id = cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                        gender = cursor.getString(cursor.getColumnIndexOrThrow("gender")) ?: "MALE",
                         dateTimestamp = cursor.getLong(cursor.getColumnIndexOrThrow("dateTimestamp")),
                         overallScore = cursor.getFloat(cursor.getColumnIndexOrThrow("overallScore")),
                         potentialScore = cursor.getFloat(cursor.getColumnIndexOrThrow("potentialScore")),
                         jawlineScore = cursor.getFloat(cursor.getColumnIndexOrThrow("jawlineScore")),
                         cheekbonesScore = cursor.getFloat(cursor.getColumnIndexOrThrow("cheekbonesScore")),
                         masculinityScore = cursor.getFloat(cursor.getColumnIndexOrThrow("masculinityScore")),
+                        beautyScore = cursor.getFloat(cursor.getColumnIndexOrThrow("beautyScore")),
                         skinQualityScore = cursor.getFloat(cursor.getColumnIndexOrThrow("skinQualityScore")),
+                        hairQualityScore = cursor.getFloat(cursor.getColumnIndexOrThrow("hairQualityScore")),
                         adviceJson = cursor.getString(cursor.getColumnIndexOrThrow("adviceJson"))
                     )
                 )

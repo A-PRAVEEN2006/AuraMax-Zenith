@@ -13,13 +13,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
-enum class Language { EN, HI, ES, TA }
+enum class Language { EN, HI, BN, MR, TE, TA }
+enum class Gender { MALE, FEMALE }
 
 class AuraViewModel : ViewModel() {
 
     private val _currentLanguage = MutableStateFlow(Language.EN)
     val currentLanguage: StateFlow<Language> = _currentLanguage.asStateFlow()
+
+    private val _currentGender = MutableStateFlow<Gender?>(null)
+    val currentGender: StateFlow<Gender?> = _currentGender.asStateFlow()
+
+    fun setGender(gender: Gender) { 
+        _currentGender.value = gender 
+        clearBitmaps()
+    }
+
 
     private val _recentScans = MutableStateFlow<List<com.project1.auramax_zenith.db.ScanHistory>>(emptyList())
     val recentScans: StateFlow<List<com.project1.auramax_zenith.db.ScanHistory>> = _recentScans.asStateFlow()
@@ -44,6 +56,13 @@ class AuraViewModel : ViewModel() {
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _loadingStatus = MutableStateFlow<String?>(null)
+    val loadingStatus: StateFlow<String?> = _loadingStatus.asStateFlow()
+
+    private fun updateStatus(status: String?) {
+        _loadingStatus.value = status
+    }
 
     // The captured frames to send to the AI
     var frontBitmap: Bitmap? = null
@@ -76,10 +95,20 @@ class AuraViewModel : ViewModel() {
     fun initiateScan(context: Context) {
         val fBitmap = frontBitmap
         val sBitmap = sideBitmap
-        if (fBitmap == null || sBitmap == null) {
-            _errorMessage.value = "Both front and side photos are required for full accuracy."
-            return
+        val gender = _currentGender.value ?: Gender.MALE
+
+        if (gender == Gender.FEMALE) {
+            if (fBitmap == null) {
+                _errorMessage.value = "Front photo is required for analysis."
+                return
+            }
+        } else {
+            if (fBitmap == null || sBitmap == null) {
+                _errorMessage.value = "Both front and side photos are required for full accuracy."
+                return
+            }
         }
+        
         if (_isScanning.value) return
 
         _errorMessage.value = null
@@ -97,15 +126,20 @@ class AuraViewModel : ViewModel() {
                     return@launch
                 }
 
-                val result = NvidiaService.analyze(fBitmap, sBitmap, apiKey)
+                updateStatus("Uploading facial biometrics...")
+                val result = NvidiaService.analyze(fBitmap!!, sBitmap, apiKey, gender)
+                updateStatus("Finalizing neural diagnostics...")
 
                 val scanRecord = com.project1.auramax_zenith.db.ScanHistory(
+                    gender = gender.name,
                     overallScore = result.overallScore,
                     potentialScore = result.potentialScore,
                     jawlineScore = result.jawlineScore,
                     cheekbonesScore = result.cheekbonesScore,
                     masculinityScore = result.masculinityScore,
+                    beautyScore = result.beautyScore,
                     skinQualityScore = result.skinQualityScore,
+                    hairQualityScore = result.hairQualityScore,
                     adviceJson = com.google.gson.Gson().toJson(result.adviceMap)
                 )
                 com.project1.auramax_zenith.db.DatabaseHelper(context).insertScan(scanRecord)
@@ -116,7 +150,7 @@ class AuraViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 // FALLBACK: Use offline geometric FaceMath if AI fails
-                val fallbackResult = com.project1.auramax_zenith.analyzer.FaceMath.analyze(currentLandmarks)
+                val fallbackResult = com.project1.auramax_zenith.analyzer.FaceMath.analyze(currentLandmarks, gender)
                 if (fallbackResult.overallScore > 0f) {
                     withContext(Dispatchers.Main) {
                         _faceResults.value = fallbackResult
@@ -124,7 +158,7 @@ class AuraViewModel : ViewModel() {
                     }
                 } else {
                     withContext(Dispatchers.Main) {
-                        _errorMessage.value = "AI Network Error & No Face Detected Locally: ${e.message}"
+                        _errorMessage.value = "AI Network Error: ${e.message}"
                         _isScanning.value = false
                     }
                 }
@@ -156,10 +190,25 @@ class AuraViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val apiKey = BuildConfig.NVIDIA_API_KEY
-                val result = com.project1.auramax_zenith.network.NvidiaService.analyzeHairstyle(bitmap, apiKey, styleName)
-                withContext(Dispatchers.Main) {
-                    _hairstyleResult.value = result
-                    _isHairstyleScanning.value = false
+                updateStatus("Analyzing face structure for $styleName...")
+                
+                kotlinx.coroutines.coroutineScope {
+                    val textAnalysis = async { 
+                        NvidiaService.analyzeHairstyleText(bitmap, apiKey, styleName) 
+                    }
+                    val imageGen = async { 
+                        updateStatus("Synthesizing $styleName preview...")
+                        NvidiaService.generateHairstyleImage(bitmap, apiKey, styleName)
+                    }
+                    
+                    val textResult = textAnalysis.await()
+                    val imageResult = imageGen.await()
+                    
+                    withContext(Dispatchers.Main) {
+                        _hairstyleResult.value = textResult.copy(generatedImageBase64 = imageResult)
+                        _isHairstyleScanning.value = false
+                        updateStatus(null)
+                    }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {

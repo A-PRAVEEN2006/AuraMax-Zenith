@@ -5,10 +5,12 @@ import com.project1.auramax_zenith.viewmodel.Language
 object L10n {
     fun get(key: String, lang: Language): String {
         return when (lang) {
+            Language.EN -> english[key] ?: key
             Language.HI -> hindi[key] ?: english[key] ?: key
-            Language.ES -> spanish[key] ?: english[key] ?: key
+            Language.BN -> bengali[key] ?: english[key] ?: key
+            Language.MR -> marathi[key] ?: english[key] ?: key
+            Language.TE -> telugu[key] ?: english[key] ?: key
             Language.TA -> tamil[key] ?: english[key] ?: key
-            else -> english[key] ?: key
         }
     }
 
@@ -17,13 +19,19 @@ object L10n {
         "transform" to "TRANSFORM",
         "cheekbones" to "CHEEKBONES",
         "masculinity" to "MASCULINITY",
+        "beauty" to "BEAUTY",
         "potential" to "POTENTIAL",
         "skin_quality" to "SKIN QUALITY",
+        "hair_quality" to "HAIR QUALITY",
         "overall" to "OVERALL",
         "camera_btn" to "CAMERA",
         "upload_btn" to "UPLOAD",
-        "history" to "HISTORY",
+        "history" to "ARCHIVES",
         "results" to "RESULTS",
+        "select_gender" to "SELECT GENDER",
+        "male" to "MALE",
+        "female" to "FEMALE",
+        "gender_msg" to "Tailoring analysis for your unique features...",
         "position_front" to "Position Front Face",
         "position_side" to "Position Side Profile",
         "look_straight" to "Look straight at the camera",
@@ -60,13 +68,19 @@ object L10n {
         "transform" to "बदलें",
         "cheekbones" to "गाल की हड्डियाँ",
         "masculinity" to "पौरुष",
+        "beauty" to "सौंदर्य",
         "potential" to "क्षमता",
         "skin_quality" to "त्वचा की गुणवत्ता",
+        "hair_quality" to "बालों की गुणवत्ता",
         "overall" to "कुल स्कोर",
         "camera_btn" to "कैमरा",
         "upload_btn" to "अपलोड",
         "history" to "इतिहास",
         "results" to "परिणाम",
+        "select_gender" to "लिंग चुनें",
+        "male" to "पुरूष",
+        "female" to "महिला",
+        "gender_msg" to "विशेष विश्लेषण...",
         "position_front" to "सामने की ओर चेहरा रखें",
         "position_side" to "साइड प्रोफाइल रखें",
         "look_straight" to "सीधे कैमरे में देखें",
@@ -98,42 +112,34 @@ object L10n {
         "captured_msg" to "कार्ड कैप्चर किया गया! साझा करने के लिए एक ऐप चुनें।"
     )
 
-    private val spanish = mapOf(
-        "scan" to "ESCANEAR",
-        "transform" to "TRANSFORMAR",
-        "camera_btn" to "CÁMARA",
-        "upload_btn" to "SUBIR",
-        "history" to "HISTORIAL",
-        "results" to "RESULTADOS",
-        "position_front" to "Posicionar cara frontal",
-        "position_side" to "Posicionar perfil lateral",
-        "look_straight" to "Mira directamente a la cámara",
-        "turn_90" to "Gira tu cabeza 90 grados",
-        "scan_loading" to "ANALIZANDO ESTRUCTURA FACIAL",
-        "transform_title" to "Transfórmate",
-        "transform_subtitle" to "Mira cómo te verías con un nuevo peinado",
-        "recent_scans" to "Escaneos recientes",
-        "no_recent" to "Sin escaneos recientes. ¡Empieza tu primer análisis!",
-        "settings" to "Ajustes",
-        "select_lang" to "Seleccionar idioma",
-        "share_res" to "COMPARTIR RESULTADO",
-        "scan_again" to "ESCANEAR DE NUEVO",
-        "share_text" to "¡Obtuve un %.1f/10 (%s) en AuraMax-Zenith! 👁️🔥 ¿Puedes superar mi mandíbula y simetría?",
-        "scan_button_front" to "TOMAR FOTO FRONTAL",
-        "scan_button_side" to "TOMAR FOTO LATERAL",
-        "tier_god" to "NIVEL DIOS",
-        "tier_high" to "NIVEL ALTO",
-        "tier_mid" to "NIVEL MEDIO",
-        "tier_average" to "PROMEDIO",
-        "tier_poor" to "NECESITA MEJORAR",
-        "exit_title" to "¿Salir de AuraMax?",
-        "exit_msg" to "¿Estás seguro de que quieres salir? Se perderán los escaneos no guardados.",
-        "exit_confirm" to "SALIR",
-        "exit_cancel" to "CANCELAR",
-        "rank_prefix" to "RANGO",
-        "top_percent" to "SUPERIOR %.0f%%",
-        "share_card" to "COMPARTIR COMO TARJETA",
-        "captured_msg" to "¡Tarjeta capturada! Selecciona una aplicación para compartir."
+    private val bengali = mapOf(
+        "scan" to "স্ক্যান",
+        "transform" to "রূপান্তর",
+        "camera_btn" to "ক্যামেরা",
+        "upload_btn" to "আপলোড",
+        "history" to "ইতিহাস",
+        "results" to "ফলাফল",
+        "select_lang" to "ভাষা নির্বাচন করুন"
+    )
+
+    private val marathi = mapOf(
+        "scan" to "स्कॅन",
+        "transform" to "रूपांतर",
+        "camera_btn" to "कॅमेरा",
+        "upload_btn" to "अपलोड",
+        "history" to "इतिहास",
+        "results" to "निकाल",
+        "select_lang" to "भाषा निवडा"
+    )
+
+    private val telugu = mapOf(
+        "scan" to "స్కాన్",
+        "transform" to "మార్చు",
+        "camera_btn" to "కెమెరా",
+        "upload_btn" to "అప్‌లోడ్",
+        "history" to "చరిత్ర",
+        "results" to "ఫలితాలు",
+        "select_lang" to "భాషను ఎంచుకోండి"
     )
 
     private val tamil = mapOf(

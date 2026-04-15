@@ -39,10 +39,69 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val lang by viewModel.currentLanguage.collectAsState()
+    val gender by viewModel.currentGender.collectAsState()
     var showLangDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshRecentScans(context)
+    }
+
+    if (gender == null) {
+        AlertDialog(
+            onDismissRequest = {}, // Force selection
+            containerColor = Color(0xFF0D0D0D),
+            title = {
+                Text(
+                    L10n.get("select_gender", lang),
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp
+                )
+            },
+            text = {
+                Column {
+                    Text(L10n.get("gender_msg", lang), color = Color.Gray, fontSize = 14.sp)
+                    Spacer(Modifier.height(32.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(120.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xFF151515))
+                                .border(1.dp, ElectricCyan.copy(0.4f), RoundedCornerShape(24.dp))
+                                .clickable { viewModel.setGender(com.project1.auramax_zenith.viewmodel.Gender.MALE) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("♂", color = ElectricCyan, fontSize = 32.sp)
+                                Text(L10n.get("male", lang), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(120.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xFF151515))
+                                .border(1.dp, NeonPurple.copy(0.4f), RoundedCornerShape(24.dp))
+                                .clickable { viewModel.setGender(com.project1.auramax_zenith.viewmodel.Gender.FEMALE) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("♀", color = NeonPurple, fontSize = 32.sp)
+                                Text(L10n.get("female", lang), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "home_anim")
@@ -64,7 +123,7 @@ fun HomeScreen(
             title = { Text(L10n.get("select_lang", lang), color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Language.values().forEach { l ->
+                    com.project1.auramax_zenith.viewmodel.Language.values().forEach { l ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -83,10 +142,12 @@ fun HomeScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             val displayName = when(l) {
-                                Language.EN -> "English"
-                                Language.HI -> "Hindi"
-                                Language.ES -> "Spanish"
-                                Language.TA -> "Tamil"
+                                com.project1.auramax_zenith.viewmodel.Language.EN -> "English"
+                                com.project1.auramax_zenith.viewmodel.Language.HI -> "हिन्दी"
+                                com.project1.auramax_zenith.viewmodel.Language.BN -> "বাংলা"
+                                com.project1.auramax_zenith.viewmodel.Language.MR -> "मराठी"
+                                com.project1.auramax_zenith.viewmodel.Language.TE -> "తెలుగు"
+                                com.project1.auramax_zenith.viewmodel.Language.TA -> "தமிழ்"
                             }
                             Text(displayName, color = Color.White, fontSize = 16.sp)
                         }
@@ -113,7 +174,11 @@ fun HomeScreen(
             Spacer(Modifier.height(60.dp))
 
             // Brand Header
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("AURAMAX", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black, letterSpacing = 8.sp)
                     Text("ZENITH EDITION", color = ElectricCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 12.sp)
@@ -130,7 +195,7 @@ fun HomeScreen(
                 Box(modifier = Modifier.size(160.dp).scale(pulse).blur(20.dp).background(NeonPurple.copy(alpha = 0.25f), CircleShape))
                 // Central Core
                 Box(modifier = Modifier.size(110.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF8A2BE2), Color(0xFF4B0082)))), contentAlignment = Alignment.Center) {
-                    Text("ZEN", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                    Text(if(gender == com.project1.auramax_zenith.viewmodel.Gender.FEMALE) "ZEN-F" else "ZEN-M", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
                 }
             }
 
@@ -147,7 +212,7 @@ fun HomeScreen(
                         .weight(1f)
                         .height(160.dp)
                         .clip(RoundedCornerShape(32.dp))
-                        .background(GlassBlack)
+                        .background(Color(0xFF1A1A1A))
                         .border(1.dp, ElectricCyan.copy(0.3f), RoundedCornerShape(32.dp))
                         .clickable { onOpenCamera() },
                     contentAlignment = Alignment.Center
@@ -155,8 +220,8 @@ fun HomeScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("📷", fontSize = 40.sp)
                         Spacer(Modifier.height(12.dp))
-                        Text(L10n.get("camera_btn", lang).uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 1.sp)
-                        Text("LIVE SCAN", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text(L10n.get("camera_btn", lang).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, letterSpacing = 1.sp)
+                        Text(if(gender == com.project1.auramax_zenith.viewmodel.Gender.FEMALE) "1 PHOTO" else "2 PHOTOS", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                 }
 
@@ -166,7 +231,7 @@ fun HomeScreen(
                         .weight(1f)
                         .height(160.dp)
                         .clip(RoundedCornerShape(32.dp))
-                        .background(GlassBlack)
+                        .background(Color(0xFF1A1A1A))
                         .border(1.dp, NeonPurple.copy(0.3f), RoundedCornerShape(32.dp))
                         .clickable { onOpenGallery() },
                     contentAlignment = Alignment.Center
@@ -174,7 +239,7 @@ fun HomeScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("🖼️", fontSize = 40.sp)
                         Spacer(Modifier.height(12.dp))
-                        Text(L10n.get("upload_btn", lang).uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 1.sp)
+                        Text(L10n.get("upload_btn", lang).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, letterSpacing = 1.sp)
                         Text("GALLERY", color = NeonPurple, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                 }
@@ -188,6 +253,14 @@ fun HomeScreen(
                 color = Color.Gray,
                 fontSize = 12.sp,
                 modifier = Modifier.clickable { showLangDialog = true }.padding(8.dp)
+            )
+            
+            // Gender switch (manual reset)
+            Text(
+                text = "CHANGE GENDER",
+                color = Color.DarkGray,
+                fontSize = 10.sp,
+                modifier = Modifier.clickable { viewModel.setGender(if(gender == com.project1.auramax_zenith.viewmodel.Gender.MALE) com.project1.auramax_zenith.viewmodel.Gender.FEMALE else com.project1.auramax_zenith.viewmodel.Gender.MALE) }.padding(4.dp)
             )
         }
     }

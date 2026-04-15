@@ -8,12 +8,14 @@ import kotlin.math.sqrt
 data class Point3D(val x: Float, val y: Float, val z: Float)
 
 data class FaceAnalysisResult(
-    val overallScore: Float, // out of 10
-    val potentialScore: Float, // out of 10
-    val jawlineScore: Float, // out of 10
-    val cheekbonesScore: Float, // out of 10
-    val masculinityScore: Float, // out of 10
-    val skinQualityScore: Float, // out of 10
+    val overallScore: Float, 
+    val potentialScore: Float,
+    val jawlineScore: Float,
+    val cheekbonesScore: Float,
+    val masculinityScore: Float, // For Male
+    val beautyScore: Float,      // For Female
+    val skinQualityScore: Float,
+    val hairQualityScore: Float,
     val adviceMap: Map<String, List<String>>
 )
 
@@ -52,8 +54,10 @@ object FaceMath {
     private const val LEFT_CHEEKBONE = 227
     private const val RIGHT_CHEEKBONE = 447
 
-    fun analyze(landmarks: List<Any>): FaceAnalysisResult {
+    fun analyze(landmarks: List<Any>, gender: com.project1.auramax_zenith.viewmodel.Gender): FaceAnalysisResult {
         val points = landmarks.mapNotNull { mapToPoint(it) }
+        val isFemale = gender == com.project1.auramax_zenith.viewmodel.Gender.FEMALE
+
         if (points.size < 468) {
             return fallbackResult()
         }
@@ -129,32 +133,39 @@ object FaceMath {
         return FaceAnalysisResult(
             overallScore = overall,
             potentialScore = potential,
-            jawlineScore = jawline,
+            jawlineScore = if (!isFemale) jawline else 0f,
             cheekbonesScore = cheekbones,
-            masculinityScore = masculinity,
+            masculinityScore = if (!isFemale) masculinity else 0f,
+            beautyScore = if (isFemale) overall else 0f,
             skinQualityScore = skinQuality,
-            adviceMap = generateAdvice(overall, potential, jawline, cheekbones, masculinity, skinQuality)
+            hairQualityScore = 7.5f,
+            adviceMap = generateAdvice(overall, potential, jawline, cheekbones, masculinity, skinQuality, isFemale)
         )
     }
 
-    private fun generateAdvice(o: Float, p: Float, j: Float, c: Float, m: Float, s: Float): Map<String, List<String>> {
+    private fun generateAdvice(o: Float, p: Float, j: Float, c: Float, m: Float, s: Float, isFemale: Boolean): Map<String, List<String>> {
         val map = mutableMapOf<String, List<String>>()
         
         val overallAdvice = mutableListOf<String>()
         if (o > 7.5f) overallAdvice.add("Exceptional facial harmony.")
         else overallAdvice.add("Good foundation. Focus on wellness.")
-        map["Overall"] = overallAdvice
+        map["Strengths"] = overallAdvice
+        map["Improvements"] = listOf("Focus on hydration and overall posture.")
 
-        map["Potential"] = listOf("High genetic ceiling.")
-        map["Jawline"] = listOf("Maintain low body fat for visibility.")
-        map["Cheekbones"] = listOf("Implement Gua Sha scrape routines.")
-        map["Masculinity"] = listOf("Improve overall posture.")
-        map["Skin Quality"] = listOf("Hydrate and use SPF daily.")
+        if (isFemale) {
+            map["Beauty"] = listOf("Focus on facial yoga for definition.")
+            map["Hair Quality"] = listOf("Use natural botanical oils for density.")
+            map["Color Analysis & Fashion"] = listOf("Jewel tones (ruby, emerald) complement South Asian phenotypes.")
+        } else {
+            map["Perfect Jawline"] = listOf("Maintain lower body fat percentage for maximal definition.")
+            map["Face Shape & Hairline"] = listOf("Structured, angular haircuts will balance facial width.")
+            map["Region Color Analysis"] = listOf("Earth tones and deep navies fit well with Indian skin tones.")
+        }
         
         return map
     }
 
-    private fun fallbackResult() = FaceAnalysisResult(0f, 0f, 0f, 0f, 0f, 0f, emptyMap())
+    private fun fallbackResult() = FaceAnalysisResult(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, emptyMap())
 
     private fun calculateDistance(p1: Point3D, p2: Point3D): Float {
         return sqrt((p2.x - p1.x).pow(2) + (p2.y - p1.y).pow(2))

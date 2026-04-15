@@ -134,20 +134,27 @@ fun AuraMaxApp() {
 
     var galleryStep by remember { mutableStateOf(1) }
     var triggerPick2 by remember { mutableStateOf(false) }
+    val gender by viewModel.currentGender.collectAsState()
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             val bmp = uriToBitmap(context, uri)
             if (bmp != null) {
-                if (galleryStep == 1) {
+                val currentGender = viewModel.currentGender.value
+                if (currentGender == com.project1.auramax_zenith.viewmodel.Gender.FEMALE) {
                     viewModel.setFrontBitmap(bmp)
-                    galleryStep = 2
-                    android.widget.Toast.makeText(context, "Front photo loaded. Now select Side profile photo.", android.widget.Toast.LENGTH_LONG).show()
-                    triggerPick2 = true // Flag to trigger next pick
-                } else {
-                    viewModel.setSideBitmap(bmp)
                     viewModel.initiateScan(context)
-                    galleryStep = 1 // Reset
+                } else {
+                    if (galleryStep == 1) {
+                        viewModel.setFrontBitmap(bmp)
+                        galleryStep = 2
+                        android.widget.Toast.makeText(context, L10n.get("position_side", lang), android.widget.Toast.LENGTH_LONG).show()
+                        triggerPick2 = true 
+                    } else {
+                        viewModel.setSideBitmap(bmp)
+                        viewModel.initiateScan(context)
+                        galleryStep = 1 
+                    }
                 }
             }
         }
@@ -160,10 +167,10 @@ fun AuraMaxApp() {
         }
     }
 
-    when {
-        isScanning -> AnalyzingOverlay(lang = lang)
-        isHairstyleScanning -> AnalyzingOverlay(lang = lang)
-        else -> Scaffold(
+    val loadingStatus by viewModel.loadingStatus.collectAsState(null)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
             containerColor = DeepBlack,
             bottomBar = {
                 AuraNavBar(
@@ -200,6 +207,11 @@ fun AuraMaxApp() {
                 }
             }
         }
+
+        // Overlay is now on top of everything without destroying navigation state
+        if (isScanning || isHairstyleScanning) {
+            AnalyzingOverlay(lang = lang, status = loadingStatus)
+        }
     }
 }
 
@@ -228,7 +240,7 @@ fun AuraNavBar(selected: BottomTab, hasResults: Boolean, lang: Language, onSelec
             val tabs = listOf(
                 Triple(BottomTab.SCAN, "⬡", L10n.get("scan", lang)),
                 Triple(BottomTab.TRANSFORM, "✂", L10n.get("transform", lang)),
-                Triple(BottomTab.HISTORY, "📜", L10n.get("history", lang)),
+                Triple(BottomTab.HISTORY, "\uD83E\uDDE0", L10n.get("history", lang)),
                 Triple(BottomTab.RESULTS, "◉", L10n.get("results", lang))
             )
 
@@ -461,6 +473,17 @@ fun TransformScreen(viewModel: AuraViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
+                    .let {
+                        val score = r.suitabilityScore
+                        val tierKey = when {
+                            score >= 8.5f -> "tier_god"
+                            score >= 7.2f -> "tier_high"
+                            score >= 6.0f -> "tier_mid"
+                            score >= 5.0f -> "tier_average"
+                            else -> "tier_poor"
+                        }
+                        it
+                    }
                     .clip(RoundedCornerShape(32.dp))
                     .background(GlassBlack)
                     .border(1.dp, Brush.verticalGradient(listOf(GlassWhite, Color.Transparent)), RoundedCornerShape(32.dp))
@@ -664,12 +687,18 @@ fun CameraScreen(viewModel: AuraViewModel, onBack: () -> Unit) {
             Button(
                 onClick = { 
                     previewViewRef?.bitmap?.let { bmp -> 
-                        if (captureStep == 1) {
+                        val currentGender = viewModel.currentGender.value
+                        if (currentGender == com.project1.auramax_zenith.viewmodel.Gender.FEMALE) {
                             viewModel.setFrontBitmap(bmp)
-                            captureStep = 2
-                        } else {
-                            viewModel.setSideBitmap(bmp)
                             viewModel.initiateScan(context)
+                        } else {
+                            if (captureStep == 1) {
+                                viewModel.setFrontBitmap(bmp)
+                                captureStep = 2
+                            } else {
+                                viewModel.setSideBitmap(bmp)
+                                viewModel.initiateScan(context)
+                            }
                         }
                     } 
                 },
@@ -688,7 +717,7 @@ fun CameraScreen(viewModel: AuraViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-fun AnalyzingOverlay(lang: Language) {
+fun AnalyzingOverlay(lang: Language, status: String? = null) {
     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(0.85f)), contentAlignment = Alignment.Center) {
         Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             // Far Left Animation
@@ -704,7 +733,7 @@ fun AnalyzingOverlay(lang: Language) {
             // Right Side status
             Column(modifier = Modifier.weight(0.6f).padding(32.dp)) {
                 Text("FACIAL STRUCTURE", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("NEURAL SCAN IN PROGRESS", color = Color.Gray, fontSize = 12.sp, letterSpacing = 2.sp)
+                Text(status?.uppercase() ?: "NEURAL SCAN IN PROGRESS", color = ElectricCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.height(24.dp))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(2.dp), color = NeonPurple, trackColor = Color(0xFF222222))
             }
@@ -812,14 +841,26 @@ fun ResultsScreen(viewModel: AuraViewModel, onRescan: () -> Unit) {
                 Spacer(Modifier.height(50.dp))
                 
                 // 2-Column Scoring Grid
-                val metrics = listOf(
-                    Triple(L10n.get("overall", lang), r.overallScore, VibrantLime),
-                    Triple(L10n.get("potential", lang), r.potentialScore, ElectricCyan),
-                    Triple(L10n.get("masculinity", lang), r.masculinityScore, NeonPurple),
-                    Triple(L10n.get("skin_quality", lang), r.skinQualityScore, VibrantLime),
-                    Triple(L10n.get("jawline", lang), r.jawlineScore, ElectricCyan),
-                    Triple(L10n.get("cheekbones", lang), r.cheekbonesScore, NeonPurple)
-                )
+                val isFemale = viewModel.currentGender.value == com.project1.auramax_zenith.viewmodel.Gender.FEMALE
+                val metrics = if (isFemale) {
+                    listOf(
+                        Triple(L10n.get("overall", lang), r.overallScore, VibrantLime),
+                        Triple(L10n.get("potential", lang), r.potentialScore, ElectricCyan),
+                        Triple(L10n.get("beauty", lang), r.beautyScore, NeonPurple),
+                        Triple(L10n.get("skin_quality", lang), r.skinQualityScore, VibrantLime),
+                        Triple(L10n.get("hair_quality", lang), r.hairQualityScore, ElectricCyan),
+                        Triple(L10n.get("cheekbones", lang), r.cheekbonesScore, NeonPurple)
+                    )
+                } else {
+                    listOf(
+                        Triple(L10n.get("overall", lang), r.overallScore, VibrantLime),
+                        Triple(L10n.get("potential", lang), r.potentialScore, ElectricCyan),
+                        Triple(L10n.get("masculinity", lang), r.masculinityScore, NeonPurple),
+                        Triple(L10n.get("skin_quality", lang), r.skinQualityScore, VibrantLime),
+                        Triple(L10n.get("jawline", lang), r.jawlineScore, ElectricCyan),
+                        Triple(L10n.get("cheekbones", lang), r.cheekbonesScore, NeonPurple)
+                    )
+                }
 
                 // Grid implementation
                 Column {
@@ -857,6 +898,87 @@ fun ResultsScreen(viewModel: AuraViewModel, onRescan: () -> Unit) {
             }
         }
         
+        Spacer(Modifier.height(24.dp))
+
+        // Detailed Feedback Section (adviceMap)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        ) {
+            Text(
+                text = "NEURAL INSIGHTS",
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(16.dp))
+
+            r.adviceMap.forEach { (category, tips) ->
+                if (tips.isNotEmpty()) {
+                    // Determine theme based on category name
+                    val isStrength = category.equals("Strengths", ignoreCase = true)
+                    val isImprovement = category.equals("Improvements", ignoreCase = true)
+                    
+                    val cardColor = when {
+                        isStrength -> VibrantLime.copy(alpha = 0.1f)
+                        isImprovement -> Color(0xFFFF4500).copy(alpha = 0.1f)
+                        else -> GlassWhite.copy(alpha = 0.05f)
+                    }
+                    val borderColor = when {
+                        isStrength -> VibrantLime.copy(alpha = 0.5f)
+                        isImprovement -> Color(0xFFFF4500).copy(alpha = 0.5f)
+                        else -> ElectricCyan.copy(alpha = 0.3f)
+                    }
+                    val titleColor = when {
+                        isStrength -> VibrantLime
+                        isImprovement -> Color(0xFFFF7F50)
+                        else -> ElectricCyan
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(cardColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                            .padding(16.dp)
+                    ) {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                val icon = when {
+                                    isStrength -> "✨"
+                                    isImprovement -> "⚠️"
+                                    category.contains("Color", ignoreCase = true) -> "🎨"
+                                    category.contains("Fashion", ignoreCase = true) -> "👗"
+                                    category.contains("Hair", ignoreCase = true) -> "✂️"
+                                    else -> "🔍"
+                                }
+                                Text(icon, fontSize = 18.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = category.uppercase(),
+                                    color = titleColor,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            tips.forEach { tip ->
+                                Row(modifier = Modifier.padding(bottom = 8.dp)) {
+                                    Text("•", color = Color.Gray, fontSize = 16.sp, modifier = Modifier.padding(end = 8.dp))
+                                    Text(tip, color = Color(0xFFEEEEEE), fontSize = 14.sp, lineHeight = 20.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
 
         // Shared Card Button (God Tier)
@@ -1013,13 +1135,24 @@ fun generateGodTierCardBitmap(
     canvas.drawText("OVERALL AURA", (width / 2).toFloat(), 850f, paint)
 
     // 2-Column Metrics Grid
-    val metrics = listOf(
-        L10n.get("potential", lang) to r.potentialScore,
-        L10n.get("masculinity", lang) to r.masculinityScore,
-        L10n.get("skin_quality", lang) to r.skinQualityScore,
-        L10n.get("jawline", lang) to r.jawlineScore,
-        L10n.get("cheekbones", lang) to r.cheekbonesScore
-    )
+    val isFemale = r.beautyScore > 0f || r.hairQualityScore > 0f
+    val metrics = if (isFemale) {
+        listOf(
+            L10n.get("potential", lang) to r.potentialScore,
+            L10n.get("beauty", lang) to r.beautyScore,
+            L10n.get("skin_quality", lang) to r.skinQualityScore,
+            L10n.get("hair_quality", lang) to r.hairQualityScore,
+            L10n.get("cheekbones", lang) to r.cheekbonesScore
+        )
+    } else {
+        listOf(
+            L10n.get("potential", lang) to r.potentialScore,
+            L10n.get("masculinity", lang) to r.masculinityScore,
+            L10n.get("skin_quality", lang) to r.skinQualityScore,
+            L10n.get("jawline", lang) to r.jawlineScore,
+            L10n.get("cheekbones", lang) to r.cheekbonesScore
+        )
+    }
     
     paint.textAlign = android.graphics.Paint.Align.LEFT
     val startY = 920f
