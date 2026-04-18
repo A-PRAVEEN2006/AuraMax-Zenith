@@ -60,7 +60,10 @@ object L10n {
         "rank_prefix" to "RANK",
         "top_percent" to "TOP %.0f%%",
         "share_card" to "SHARE AS CARD",
-        "captured_msg" to "Card captured! Select an app to share."
+        "captured_msg" to "Card captured! Select an app to share.",
+        "tab_metrics" to "METRICS",
+        "tab_insights" to "INSIGHTS",
+        "tab_card" to "RANK CARD"
     )
 
     private val hindi = mapOf(
@@ -109,7 +112,10 @@ object L10n {
         "rank_prefix" to "रैंक",
         "top_percent" to "टॉप %.0f%%",
         "share_card" to "कार्ड के रूप में साझा करें",
-        "captured_msg" to "कार्ड कैप्चर किया गया! साझा करने के लिए एक ऐप चुनें।"
+        "captured_msg" to "कार्ड कैप्चर किया गया! साझा करने के लिए एक ऐप चुनें।",
+        "tab_metrics" to "मापदंड",
+        "tab_insights" to "सुझाव",
+        "tab_card" to "रैंक कार्ड"
     )
 
     private val bengali = mapOf(

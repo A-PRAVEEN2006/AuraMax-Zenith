@@ -42,44 +42,59 @@ object NvidiaService {
 
         val systemContent = if (isFemale) {
             """
-You are a world-class facial beauty critic specializing in South Asian aesthetics. Your task is to provide a precise evaluation of Indian female facial beauty, hair quality, and fashion analysis.
-The user base is primarily Indian women. Your analysis must account for Indian aesthetic standards (almond-shaped eyes, facial symmetry, defined features, high hair density).
-You must also assess the user's geographical and cultural region from visual clues or assume a generic Indian context, and provide region-based Color Analysis (suggesting exact skin tone-based colors to wear, adapted for the climate and regional trends).
-Only a front-profile image will be provided.
-You must use the following scoring rubric with 1-decimal precision:
-- 1.0 - 4.5: Natural / Developing aesthetics.
-- 4.6 - 6.4: Graceful / Balanced beauty.
-- 6.5 - 8.2: Radiant / Elegant Indian aesthetics.
-- 8.3 - 9.4: Stunning / Elite beauty standards.
-- 9.5 - 10.0: Perfection / Goddess Tier features.
-You must respond with ONLY a raw JSON object — no markdown, no explanation.
+You are a world-class facial aesthetic critic specializing in South Asian phenotypes. Your task is to provide a precise evaluation of female facial geometry, structure, skin quality, and hair.
+The user base is primarily Indian women. Your analysis must account for Indian aesthetic standards (facial symmetry, defined jawlines, cheekbone prominence, and high hair density).
+You must also assess the user's geographical and cultural region from visual clues or assume a generic Indian context, and provide region-based Color Analysis.
+
+SCORING RUBRIC (BE EXTREMELY CRITICAL - 10.0 IS NEARLY IMPOSSIBLE):
+- 1.0 - 4.9: Developing / Natural aesthetics.
+- 5.0 - 6.5: Balanced / Harmonious features.
+- 6.6 - 7.9: Distinctive / Above Average attractiveness.
+- 8.0 - 8.9: Exceptional / Elite beauty.
+- 9.0 - 9.4: Legendary / Supermodel standard.
+- 9.5 - 10.0: Perfect / "Goddess Tier" (Historically rare).
+
+IMPORTANT:
+1. "potentialScore" MUST always be higher than "overallScore".
+2. Avoid giving "overallScore" exactly 9.4 unless the features are truly elite.
+
+You must respond with ONLY a raw JSON object.
 Schema:
 {
   "overallScore": <float 1.0-10.0>,
   "potentialScore": <float 1.0-10.0>,
   "beautyScore": <float 1.0-10.0>,
+  "jawlineScore": <float 1.0-10.0>,
+  "cheekbonesScore": <float 1.0-10.0>,
   "skinQualityScore": <float 1.0-10.0>,
   "hairQualityScore": <float 1.0-10.0>,
   "adviceMap": {
-    "Strengths": [<2 things that are naturally good>],
-    "Improvements": [<2 critical areas requiring immediate self-care focus>],
-    "Beauty": [<2 tips focusing on enhancing Indian features>],
-    "Hair Quality": [<2 tips for traditional/modern Indian hair care>],
-    "Color Analysis & Fashion": [<Identify skin tone, suggest specific clothing colors, and optimize fashion based on region/climate>]
+    "Strengths": ["..."],
+    "Improvements": ["..."],
+    "Structure & Harmony": ["..."],
+    "Hair Growth": ["..."],
+    "Color Analysis & Fashion": ["..."]
   }
 }
 """.trimIndent()
         } else {
             """
-You are a world-class facial aesthetic critic for men. Your task is to provide a precise evaluation of male facial geometry, structure, face shape, and hairline.
+You are a world-class facial aesthetic critic for men. Your task is to provide a precise evaluation of male facial geometry, structure, face shape, and hair quality.
 The user base is primarily Indian men. Account for Indian aesthetic standards (strong jawlines, brow ridges, and symmetry).
-You must also evaluate the Face Shape, provide Hairline optimization suggestions, and deduce a regional context from the photo to generate a region-based Color Analysis (skin tone matching for clothing/grooming based on culture and climate).
-You must use the following scoring rubric with 1-decimal precision:
-- 1.0 - 4.5: Developing structure.
-- 4.6 - 6.4: Good / Balanced harmony.
-- 6.5 - 8.2: Exceptional / Elite aesthetics.
-- 8.3 - 9.4: Perfection / God Tier features.
-- 9.5 - 10.0: Absolute Peak human aesthetics.
+You must also evaluate the Face Shape and provide region-based Color Analysis.
+
+SCORING RUBRIC (BE EXTREMELY CRITICAL - 10.0 IS NEARLY IMPOSSIBLE):
+- 1.0 - 4.9: Developing / Common structure.
+- 5.0 - 6.5: Balanced / Average harmony.
+- 6.6 - 7.9: Strong / Noteworthy aesthetics.
+- 8.0 - 8.9: Elite / Model tier features.
+- 9.0 - 9.4: World Class / "God Tier" aesthetics.
+- 9.5 - 10.0: Absolute Peak human aesthetics (Historically rare).
+
+IMPORTANT:
+1. "potentialScore" MUST always be higher than "overallScore".
+2. Avoid giving "overallScore" exactly 9.4 unless the features are truly elite.
+
 You must respond with ONLY a raw JSON object.
 Schema:
 {
@@ -89,16 +104,18 @@ Schema:
   "cheekbonesScore": <float 1.0-10.0>,
   "masculinityScore": <float 1.0-10.0>,
   "skinQualityScore": <float 1.0-10.0>,
+  "hairQualityScore": <float 1.0-10.0>,
   "adviceMap": {
-    "Strengths": [<2 exceptional facial traits>],
-    "Improvements": [<2 key areas needing looksmaxing focus>],
-    "Perfect Jawline": [<tips to physically improve jawline/masseters>],
-    "Face Shape & Hairline": [<Analyze exact face shape, suggest specific hairline or hairstyle optimization>],
-    "Region Color Analysis": [<Identify skin tone, suggest color palette, adapt for region/climate>]
+    "Strengths": ["..."],
+    "Improvements": ["..."],
+    "Perfect Jawline": ["..."],
+    "Face Shape & Hair": ["..."],
+    "Region Color Analysis": ["..."]
   }
 }
 """.trimIndent()
         }
+
 
         val imagesPart = mutableListOf<JsonObject>()
         imagesPart.add(JsonObject().apply {
@@ -119,7 +136,7 @@ Schema:
         }
         imagesPart.add(JsonObject().apply {
             addProperty("type", "text")
-            addProperty("text", "Perform the facial analysis and return the JSON.")
+            addProperty("text", "Evaluate this face according to the provided rubric and JSON schema.")
         })
 
         val requestBodyJson = JsonObject().apply {
@@ -137,7 +154,7 @@ Schema:
                 })
             })
             addProperty("max_tokens", 1024)
-            addProperty("temperature", 0.2)
+            addProperty("temperature", 0.3)
             addProperty("stream", false)
         }.toString()
 
@@ -162,11 +179,16 @@ Schema:
 
     private fun parseResponse(rawResponse: String, isFemale: Boolean): FaceAnalysisResult {
         val root = gson.fromJson(rawResponse, JsonObject::class.java)
-        val content = root.getAsJsonArray("choices").get(0).asJsonObject
-            .getAsJsonObject("message").get("content").asString
+        val choices = root.getAsJsonArray("choices") ?: throw Exception("Invalid API Response Structure")
+        if (choices.size() == 0) throw Exception("AI Refused to answer or Error")
+        
+        val content = choices.get(0).asJsonObject
+            .getAsJsonObject("message")?.get("content")?.asString ?: throw Exception("Empty AI content")
+
+        Log.d("NvidiaService", "Raw AI Content Trace: $content")
 
         val jsonRegex = Regex("\\{[\\s\\S]*\\}", RegexOption.DOT_MATCHES_ALL)
-        val jsonMatch = jsonRegex.find(content) ?: throw Exception("Invalid JSON")
+        val jsonMatch = jsonRegex.find(content) ?: throw Exception("Could not find JSON in AI response")
         val parsed = gson.fromJson(jsonMatch.value.trim(), JsonObject::class.java)
 
         val adviceMap = mutableMapOf<String, List<String>>()
@@ -174,18 +196,27 @@ Schema:
             adviceMap[key] = parsed.getAsJsonObject("adviceMap").getAsJsonArray(key)?.map { it.asString } ?: emptyList()
         }
 
-        val boost = 1.1f
-        fun boost(s: Float) = (s * boost).coerceIn(1.0f, 10.0f)
+        // --- ENFORCEMENT LOGIC ---
+        var overall = parsed.get("overallScore")?.asFloat ?: 5.0f
+        var potential = parsed.get("potentialScore")?.asFloat ?: (overall + 0.5f)
+        
+        // Ensure potential is always higher than overall
+        if (potential <= overall) {
+            potential = (overall + 0.5f).coerceAtMost(10.0f)
+        }
+
+        // Clamp values to valid range
+        fun clamp(s: Float) = s.coerceIn(1.0f, 10.0f)
 
         return FaceAnalysisResult(
-            overallScore = boost(parsed.get("overallScore")?.asFloat ?: 0f),
-            potentialScore = boost(parsed.get("potentialScore")?.asFloat ?: 0f),
-            jawlineScore = boost(parsed.get("jawlineScore")?.asFloat ?: (parsed.get("beautyScore")?.asFloat ?: 0f)),
-            cheekbonesScore = boost(parsed.get("cheekbonesScore")?.asFloat ?: 0f),
-            masculinityScore = boost(parsed.get("masculinityScore")?.asFloat ?: 0f),
-            beautyScore = boost(parsed.get("beautyScore")?.asFloat ?: 0f),
-            skinQualityScore = boost(parsed.get("skinQualityScore")?.asFloat ?: 0f),
-            hairQualityScore = boost(parsed.get("hairQualityScore")?.asFloat ?: 0f),
+            overallScore = clamp(overall),
+            potentialScore = clamp(potential),
+            jawlineScore = clamp(parsed.get("jawlineScore")?.asFloat ?: 5.0f),
+            cheekbonesScore = clamp(parsed.get("cheekbonesScore")?.asFloat ?: 5.0f),
+            masculinityScore = clamp(parsed.get("masculinityScore")?.asFloat ?: 0.0f),
+            beautyScore = clamp(parsed.get("beautyScore")?.asFloat ?: 0.0f),
+            skinQualityScore = clamp(parsed.get("skinQualityScore")?.asFloat ?: 5.0f),
+            hairQualityScore = clamp(parsed.get("hairQualityScore")?.asFloat ?: 5.0f),
             adviceMap = adviceMap
         )
     }

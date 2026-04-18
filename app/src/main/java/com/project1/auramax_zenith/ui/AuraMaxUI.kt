@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Alignment
@@ -777,6 +778,12 @@ fun ScanningScreen(label: String = "ANALYZING") {
 fun ResultsScreen(viewModel: AuraViewModel, onRescan: () -> Unit) {
     val results by viewModel.faceResults.collectAsState(null)
     val lang by viewModel.currentLanguage.collectAsState(Language.EN)
+    var selectedResultTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf(
+        L10n.get("tab_metrics", lang),
+        L10n.get("tab_insights", lang),
+        L10n.get("tab_card", lang)
+    )
 
     if (results == null) {
         Box(modifier = Modifier.fillMaxSize().background(DeepBlack), contentAlignment = Alignment.Center) {
@@ -800,7 +807,7 @@ fun ResultsScreen(viewModel: AuraViewModel, onRescan: () -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(DeepBlack).verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().background(DeepBlack),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(64.dp))
@@ -823,221 +830,291 @@ fun ResultsScreen(viewModel: AuraViewModel, onRescan: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(48.dp))
-
-        // Spatial Glass Card
-        Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.padding(horizontal = 20.dp)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 60.dp)
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(GlassBlack)
-                    .border(1.dp, Brush.verticalGradient(listOf(GlassWhite, Color.Transparent)), RoundedCornerShape(32.dp))
-                    .border(2.dp, Brush.linearGradient(listOf(NeonPurple.copy(0.5f), ElectricCyan.copy(0.5f))), RoundedCornerShape(32.dp))
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Spacer(Modifier.height(50.dp))
-                
-                // 2-Column Scoring Grid
-                val isFemale = viewModel.currentGender.value == com.project1.auramax_zenith.viewmodel.Gender.FEMALE
-                val metrics = if (isFemale) {
-                    listOf(
-                        Triple(L10n.get("overall", lang), r.overallScore, VibrantLime),
-                        Triple(L10n.get("potential", lang), r.potentialScore, ElectricCyan),
-                        Triple(L10n.get("beauty", lang), r.beautyScore, NeonPurple),
-                        Triple(L10n.get("skin_quality", lang), r.skinQualityScore, VibrantLime),
-                        Triple(L10n.get("hair_quality", lang), r.hairQualityScore, ElectricCyan),
-                        Triple(L10n.get("cheekbones", lang), r.cheekbonesScore, NeonPurple)
-                    )
-                } else {
-                    listOf(
-                        Triple(L10n.get("overall", lang), r.overallScore, VibrantLime),
-                        Triple(L10n.get("potential", lang), r.potentialScore, ElectricCyan),
-                        Triple(L10n.get("masculinity", lang), r.masculinityScore, NeonPurple),
-                        Triple(L10n.get("skin_quality", lang), r.skinQualityScore, VibrantLime),
-                        Triple(L10n.get("jawline", lang), r.jawlineScore, ElectricCyan),
-                        Triple(L10n.get("cheekbones", lang), r.cheekbonesScore, NeonPurple)
-                    )
-                }
-
-                // Grid implementation
-                Column {
-                    for (i in metrics.indices step 2) {
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            MetricItem(metrics[i].first, metrics[i].second, metrics[i].third, Modifier.weight(1f))
-                            Spacer(Modifier.width(20.dp))
-                            if (i + 1 < metrics.size) {
-                                MetricItem(metrics[i+1].first, metrics[i+1].second, metrics[i+1].third, Modifier.weight(1f))
-                            }
-                        }
-                        Spacer(Modifier.height(24.dp))
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                
-                Button(onClick = onRescan, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A1A1A)), shape = RoundedCornerShape(16.dp)) {
-                    Text(L10n.get("scan_again", lang), color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            // Overlapping Photo Bubble
-            Box(
-                modifier = Modifier
-                    .size(120.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black)
-                    .border(4.dp, ElectricCyan, CircleShape)
-                    .shadow(12.dp, CircleShape)
-            ) {
-                if (photo != null) {
-                    Image(bitmap = photo.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                }
-            }
-        }
-        
         Spacer(Modifier.height(24.dp))
 
-        // Detailed Feedback Section (adviceMap)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-        ) {
-            Text(
-                text = "NEURAL INSIGHTS",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 2.sp
-            )
-            Spacer(Modifier.height(16.dp))
-
-            r.adviceMap.forEach { (category, tips) ->
-                if (tips.isNotEmpty()) {
-                    // Determine theme based on category name
-                    val isStrength = category.equals("Strengths", ignoreCase = true)
-                    val isImprovement = category.equals("Improvements", ignoreCase = true)
-                    
-                    val cardColor = when {
-                        isStrength -> VibrantLime.copy(alpha = 0.1f)
-                        isImprovement -> Color(0xFFFF4500).copy(alpha = 0.1f)
-                        else -> GlassWhite.copy(alpha = 0.05f)
-                    }
-                    val borderColor = when {
-                        isStrength -> VibrantLime.copy(alpha = 0.5f)
-                        isImprovement -> Color(0xFFFF4500).copy(alpha = 0.5f)
-                        else -> ElectricCyan.copy(alpha = 0.3f)
-                    }
-                    val titleColor = when {
-                        isStrength -> VibrantLime
-                        isImprovement -> Color(0xFFFF7F50)
-                        else -> ElectricCyan
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cardColor)
-                            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-                            .padding(16.dp)
-                    ) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val icon = when {
-                                    isStrength -> "✨"
-                                    isImprovement -> "⚠️"
-                                    category.contains("Color", ignoreCase = true) -> "🎨"
-                                    category.contains("Fashion", ignoreCase = true) -> "👗"
-                                    category.contains("Hair", ignoreCase = true) -> "✂️"
-                                    else -> "🔍"
-                                }
-                                Text(icon, fontSize = 18.sp)
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = category.uppercase(),
-                                    color = titleColor,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.sp
-                                )
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            tips.forEach { tip ->
-                                Row(modifier = Modifier.padding(bottom = 8.dp)) {
-                                    Text("•", color = Color.Gray, fontSize = 16.sp, modifier = Modifier.padding(end = 8.dp))
-                                    Text(tip, color = Color(0xFFEEEEEE), fontSize = 14.sp, lineHeight = 20.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        // Shared Card Button (God Tier)
-        val context = LocalContext.current
-        Button(
-            onClick = {
-                if (photo == null || results == null) return@Button
-                viewModel.viewModelScope.launch {
-                    try {
-                        val bitmap = generateGodTierCardBitmap(context, r, lang, photo)
-                        val cachePath = File(context.cacheDir, "shared_images")
-                        cachePath.mkdirs()
-                        val stream = FileOutputStream(File(cachePath, "auramax_card.png"))
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-                        stream.close()
-
-                        val imageFile = File(cachePath, "auramax_card.png")
-                        val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", imageFile)
-                        if (contentUri != null) {
-                            val shareIntent = android.content.Intent().apply {
-                                action = android.content.Intent.ACTION_SEND
-                                putExtra(android.content.Intent.EXTRA_STREAM, contentUri)
-                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                type = "image/png"
-                            }
-                            context.startActivity(android.content.Intent.createChooser(shareIntent, L10n.get("captured_msg", lang)))
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
+        // Custom TabRow with Theme Colors
+        TabRow(
+            selectedTabIndex = selectedResultTab,
+            containerColor = Color.Transparent,
+            contentColor = ElectricCyan,
+            indicator = { tabPositions ->
+                TabRowDefaults.Indicator(
+                    Modifier.tabIndicatorOffset(tabPositions[selectedResultTab]),
+                    color = ElectricCyan
+                )
             },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111111)),
-            shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.5f))
+            divider = {},
+            modifier = Modifier.padding(horizontal = 16.dp)
         ) {
-            Text(L10n.get("share_card", lang), color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 2.sp)
+            tabs.forEachIndexed { index, title ->
+                Tab(
+                    selected = selectedResultTab == index,
+                    onClick = { selectedResultTab = index },
+                    unselectedContentColor = Color.Gray,
+                    text = { Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                )
+            }
         }
 
         Spacer(Modifier.height(16.dp))
 
-        Button(
-            onClick = {
-                val sendIntent = android.content.Intent().apply {
-                    action = android.content.Intent.ACTION_SEND
-                    putExtra(android.content.Intent.EXTRA_TEXT, String.format(L10n.get("share_text", lang), r.overallScore, tier))
-                    type = "text/plain"
-                }
-                context.startActivity(android.content.Intent.createChooser(sendIntent, null))
-            },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111111)),
-            shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, NeonPurple.copy(alpha = 0.5f))
-        ) {
-            Text(L10n.get("share_res", lang), color = NeonPurple, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 2.sp)
-        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (selectedResultTab) {
+                0 -> { // METRICS TAB
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Spatial Glass Card
+                        Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 60.dp)
+                                    .clip(RoundedCornerShape(32.dp))
+                                    .background(GlassBlack)
+                                    .border(1.dp, Brush.verticalGradient(listOf(GlassWhite, Color.Transparent)), RoundedCornerShape(32.dp))
+                                    .border(2.dp, Brush.linearGradient(listOf(NeonPurple.copy(0.5f), ElectricCyan.copy(0.5f))), RoundedCornerShape(32.dp))
+                                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Spacer(Modifier.height(50.dp))
+                                
+                                val isFemale = viewModel.currentGender.value == com.project1.auramax_zenith.viewmodel.Gender.FEMALE
+                                val metrics = if (isFemale) {
+                                    listOf(
+                                        Triple(L10n.get("overall", lang), r.overallScore, VibrantLime),
+                                        Triple(L10n.get("potential", lang), r.potentialScore, ElectricCyan),
+                                        Triple(L10n.get("beauty", lang), r.beautyScore, NeonPurple),
+                                        Triple(L10n.get("hair_quality", lang), r.hairQualityScore, ElectricCyan),
+                                        Triple(L10n.get("skin_quality", lang), r.skinQualityScore, VibrantLime),
+                                        Triple(L10n.get("jawline", lang), r.jawlineScore, ElectricCyan),
+                                        Triple(L10n.get("cheekbones", lang), r.cheekbonesScore, NeonPurple)
+                                    )
+                                } else {
+                                    listOf(
+                                        Triple(L10n.get("overall", lang), r.overallScore, VibrantLime),
+                                        Triple(L10n.get("potential", lang), r.potentialScore, ElectricCyan),
+                                        Triple(L10n.get("masculinity", lang), r.masculinityScore, NeonPurple),
+                                        Triple(L10n.get("hair_quality", lang), r.hairQualityScore, ElectricCyan),
+                                        Triple(L10n.get("skin_quality", lang), r.skinQualityScore, VibrantLime),
+                                        Triple(L10n.get("jawline", lang), r.jawlineScore, ElectricCyan),
+                                        Triple(L10n.get("cheekbones", lang), r.cheekbonesScore, NeonPurple)
+                                    )
+                                }
 
+                                Column {
+                                    for (i in metrics.indices step 2) {
+                                        Row(modifier = Modifier.fillMaxWidth()) {
+                                            MetricItem(metrics[i].first, metrics[i].second, metrics[i].third, Modifier.weight(1f))
+                                            Spacer(Modifier.width(20.dp))
+                                            if (i + 1 < metrics.size) {
+                                                MetricItem(metrics[i+1].first, metrics[i+1].second, metrics[i+1].third, Modifier.weight(1f))
+                                            } else {
+                                                // Handle odd number of items
+                                                Spacer(Modifier.weight(1f))
+                                            }
+                                        }
+                                        Spacer(Modifier.height(24.dp))
+                                    }
+                                }
+                                
+                                Spacer(Modifier.height(16.dp))
+                                
+                                Button(
+                                    onClick = onRescan, 
+                                    modifier = Modifier.fillMaxWidth().height(56.dp), 
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A1A1A)), 
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Text(L10n.get("scan_again", lang).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                }
+                            }
+
+                            // Overlapping Photo Bubble
+                            Box(
+                                modifier = Modifier
+                                    .size(120.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black)
+                                    .border(4.dp, ElectricCyan, CircleShape)
+                                    .shadow(12.dp, CircleShape)
+                            ) {
+                                if (photo != null) {
+                                    Image(bitmap = photo.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                } else {
+                                    Box(Modifier.fillMaxSize().background(Color.DarkGray))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(32.dp))
+                    }
+                }
+
+                1 -> { // INSIGHTS TAB
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp)
+                    ) {
+                        r.adviceMap.forEach { (category, tips) ->
+                            if (tips.isNotEmpty()) {
+                                val isStrength = category.equals("Strengths", ignoreCase = true)
+                                val isImprovement = category.equals("Improvements", ignoreCase = true)
+                                
+                                val cardColor = when {
+                                    isStrength -> VibrantLime.copy(alpha = 0.1f)
+                                    isImprovement -> Color(0xFFFF4500).copy(alpha = 0.1f)
+                                    else -> GlassWhite.copy(alpha = 0.05f)
+                                }
+                                val borderColor = when {
+                                    isStrength -> VibrantLime.copy(alpha = 0.4f)
+                                    isImprovement -> Color(0xFFFF4500).copy(alpha = 0.4f)
+                                    else -> ElectricCyan.copy(alpha = 0.2f)
+                                }
+                                val titleColor = when {
+                                    isStrength -> VibrantLime
+                                    isImprovement -> Color(0xFFFF7F50)
+                                    else -> ElectricCyan
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 16.dp)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(cardColor)
+                                        .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+                                        .padding(20.dp)
+                                ) {
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            val icon = when {
+                                                isStrength -> "✨"
+                                                isImprovement -> "⚠️"
+                                                category.contains("Hair", ignoreCase = true) -> "✂️"
+                                                category.contains("Skin", ignoreCase = true) -> "🧼"
+                                                else -> "🔍"
+                                            }
+                                            Text(icon, fontSize = 20.sp)
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                text = category.uppercase(), 
+                                                color = titleColor, 
+                                                fontSize = 15.sp, 
+                                                fontWeight = FontWeight.Black, 
+                                                letterSpacing = 1.5.sp
+                                            )
+                                        }
+                                        Spacer(Modifier.height(12.dp))
+                                        tips.forEach { tip ->
+                                            Row(modifier = Modifier.padding(bottom = 10.dp)) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .padding(top = 8.dp, end = 12.dp)
+                                                        .size(6.dp)
+                                                        .clip(CircleShape)
+                                                        .background(titleColor)
+                                                )
+                                                Text(tip, color = Color(0xFFDDDDDD), fontSize = 14.sp, lineHeight = 22.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(40.dp))
+                    }
+                }
+
+                2 -> { // CARD PREVIEW & SHARE TAB
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        val context = LocalContext.current
+                        var cardBitmap by remember { mutableStateOf<Bitmap?>(null) }
+                        
+                        LaunchedEffect(r, photo) {
+                            if (photo != null) {
+                                cardBitmap = generateGodTierCardBitmap(context, r, lang, photo)
+                            }
+                        }
+
+                        if (cardBitmap != null) {
+                            Image(
+                                bitmap = cardBitmap!!.asImageBitmap(),
+                                contentDescription = "Rank Card Preview",
+                                modifier = Modifier
+                                    .fillMaxWidth(0.9f)
+                                    .aspectRatio(800f / 1200f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(1.dp, ElectricCyan.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                                    .shadow(20.dp, RoundedCornerShape(16.dp))
+                            )
+                        } else {
+                            Box(Modifier.height(400.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = ElectricCyan)
+                            }
+                        }
+
+                        Spacer(Modifier.height(32.dp))
+
+                        Button(
+                            onClick = {
+                                cardBitmap?.let { bmp ->
+                                    viewModel.viewModelScope.launch {
+                                        try {
+                                            val cachePath = File(context.cacheDir, "shared_images")
+                                            cachePath.mkdirs()
+                                            val file = File(cachePath, "auramax_card.png")
+                                            FileOutputStream(file).use { out ->
+                                                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                            }
+                                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = "image/png"
+                                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(android.content.Intent.createChooser(intent, L10n.get("share_card", lang)))
+                                        } catch (e: Exception) { Log.e("Results", "Share failed", e) }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(60.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text("SHARE RANK CARD", color = Color.Black, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, String.format(L10n.get("share_text", lang), r.overallScore, tier))
+                                }
+                                context.startActivity(android.content.Intent.createChooser(intent, null))
+                            },
+                            modifier = Modifier.fillMaxWidth().height(60.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(2.dp, NeonPurple)
+                        ) {
+                            Text(L10n.get("share_res", lang), color = NeonPurple, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1135,13 +1212,14 @@ fun generateGodTierCardBitmap(
     canvas.drawText("OVERALL AURA", (width / 2).toFloat(), 850f, paint)
 
     // 2-Column Metrics Grid
-    val isFemale = r.beautyScore > 0f || r.hairQualityScore > 0f
+    val isFemale = r.beautyScore > r.masculinityScore
     val metrics = if (isFemale) {
         listOf(
             L10n.get("potential", lang) to r.potentialScore,
             L10n.get("beauty", lang) to r.beautyScore,
             L10n.get("skin_quality", lang) to r.skinQualityScore,
             L10n.get("hair_quality", lang) to r.hairQualityScore,
+            L10n.get("jawline", lang) to r.jawlineScore,
             L10n.get("cheekbones", lang) to r.cheekbonesScore
         )
     } else {
@@ -1149,6 +1227,7 @@ fun generateGodTierCardBitmap(
             L10n.get("potential", lang) to r.potentialScore,
             L10n.get("masculinity", lang) to r.masculinityScore,
             L10n.get("skin_quality", lang) to r.skinQualityScore,
+            L10n.get("hair_quality", lang) to r.hairQualityScore,
             L10n.get("jawline", lang) to r.jawlineScore,
             L10n.get("cheekbones", lang) to r.cheekbonesScore
         )

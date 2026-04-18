@@ -126,20 +126,23 @@ object FaceMath {
         val masculinity = (jawWidth / faceHeight * 10f).coerceIn(4f, 9f)
         val jawline = 7.5f 
         val cheekbones = 6.8f
-        val potential = 8.2f
         val skinQuality = 7.0f
-        val overall = (masculinity + jawline + cheekbones + potential + skinQuality) / 5f
+        val hairQuality = 7.5f
+
+        val baseOverall = (masculinity + jawline + cheekbones + skinQuality + hairQuality) / 5f
+        val finalOverall = baseOverall.coerceIn(1.0f, 9.8f)
+        val finalPotential = maxOf(finalOverall + 0.5f, 8.2f).coerceIn(1.0f, 10.0f)
 
         return FaceAnalysisResult(
-            overallScore = overall,
-            potentialScore = potential,
-            jawlineScore = if (!isFemale) jawline else 0f,
+            overallScore = finalOverall,
+            potentialScore = finalPotential,
+            jawlineScore = jawline,
             cheekbonesScore = cheekbones,
             masculinityScore = if (!isFemale) masculinity else 0f,
-            beautyScore = if (isFemale) overall else 0f,
+            beautyScore = if (isFemale) finalOverall else 0f,
             skinQualityScore = skinQuality,
-            hairQualityScore = 7.5f,
-            adviceMap = generateAdvice(overall, potential, jawline, cheekbones, masculinity, skinQuality, isFemale)
+            hairQualityScore = hairQuality,
+            adviceMap = generateAdvice(finalOverall, finalPotential, jawline, cheekbones, masculinity, skinQuality, isFemale)
         )
     }
 

@@ -1,3 +1,6 @@
 {
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "java.jdt.ls.java.home": "C:\\Users\\anbus\\.gradle\\jdks\\jetbrains_s_r_o_-21-amd64-windows.2",
+    "java.import.gradle.java.home": "C:\\Users\\anbus\\.gradle\\jdks\\jetbrains_s_r_o_-21-amd64-windows.2",
+    "gradle.java.home": "C:\\Users\\anbus\\.gradle\\jdks\\jetbrains_s_r_o_-21-amd64-windows.2"
 }
