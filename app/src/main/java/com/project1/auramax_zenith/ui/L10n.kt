@@ -17,6 +17,7 @@ object L10n {
     private val english = mapOf(
         "scan" to "SCAN",
         "transform" to "TRANSFORM",
+        "jawline" to "JAWLINE",
         "cheekbones" to "CHEEKBONES",
         "masculinity" to "MASCULINITY",
         "beauty" to "BEAUTY",
@@ -69,6 +70,7 @@ object L10n {
     private val hindi = mapOf(
         "scan" to "स्कैन",
         "transform" to "बदलें",
+        "jawline" to "जबड़ा",
         "cheekbones" to "गाल की हड्डियाँ",
         "masculinity" to "पौरुष",
         "beauty" to "सौंदर्य",
@@ -151,6 +153,7 @@ object L10n {
     private val tamil = mapOf(
         "scan" to "ஸ்கேன்",
         "transform" to "உருமாற்று",
+        "jawline" to "தாடை",
         "camera_btn" to "கேமரா",
         "upload_btn" to "பதிவேற்றவும்",
         "history" to "வரலாறு",

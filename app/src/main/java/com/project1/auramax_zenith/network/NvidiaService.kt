@@ -15,9 +15,9 @@ import java.util.concurrent.TimeUnit
 
 object NvidiaService {
 
-    // phi-3.5 is a vision model with fewer content restrictions than Llama
     private const val BASE_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
-    private const val MODEL = "microsoft/phi-4-multimodal-instruct"
+    private const val PRIMARY_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    private const val FALLBACK_MODEL = "google/gemma-3-12b-it"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -139,52 +139,77 @@ Schema:
             addProperty("text", "Evaluate this face according to the provided rubric and JSON schema.")
         })
 
-        val requestBodyJson = JsonObject().apply {
-            addProperty("model", MODEL)
-            add("messages", com.google.gson.JsonArray().apply {
-                add(JsonObject().apply {
-                    addProperty("role", "system")
-                    addProperty("content", systemContent)
-                })
-                add(JsonObject().apply {
-                    addProperty("role", "user")
-                    add("content", com.google.gson.JsonArray().apply {
-                        imagesPart.forEach { add(it) }
-                    })
-                })
-            })
-            addProperty("max_tokens", 1024)
-            addProperty("temperature", 0.3)
-            addProperty("stream", false)
-        }.toString()
-
-        val request = Request.Builder()
-            .url(BASE_URL)
-            .addHeader("Authorization", "Bearer $apiKey")
-            .addHeader("Content-Type", "application/json")
-            .post(requestBodyJson.toRequestBody("application/json".toMediaType()))
-            .build()
-
-        val response = client.newCall(request).execute()
-        val responseBody = response.body?.string()
-        Log.d("NvidiaService", "HTTP ${response.code}: $responseBody")
-
-        if (!response.isSuccessful || responseBody == null) {
-            Log.e("NvidiaService", "Critical API Failure: ${response.code}\nBody: $responseBody")
-            throw Exception("API Error ${response.code}: $responseBody")
-        }
-
-        return parseResponse(responseBody, isFemale)
+        val content = executeVisionChat(
+            apiKey = apiKey,
+            systemContent = systemContent,
+            userParts = imagesPart,
+            maxTokens = 1024,
+            temperature = 0.3
+        )
+        return parseResponse(content, isFemale)
     }
 
-    private fun parseResponse(rawResponse: String, isFemale: Boolean): FaceAnalysisResult {
-        val root = gson.fromJson(rawResponse, JsonObject::class.java)
-        val choices = root.getAsJsonArray("choices") ?: throw Exception("Invalid API Response Structure")
-        if (choices.size() == 0) throw Exception("AI Refused to answer or Error")
-        
-        val content = choices.get(0).asJsonObject
-            .getAsJsonObject("message")?.get("content")?.asString ?: throw Exception("Empty AI content")
+    private fun executeVisionChat(
+        apiKey: String,
+        systemContent: String,
+        userParts: List<JsonObject>,
+        maxTokens: Int,
+        temperature: Double
+    ): String {
+        val models = listOf(PRIMARY_MODEL, FALLBACK_MODEL)
+        var lastError: Exception? = null
 
+        for (model in models) {
+            val requestBodyJson = JsonObject().apply {
+                addProperty("model", model)
+                add("messages", com.google.gson.JsonArray().apply {
+                    add(JsonObject().apply {
+                        addProperty("role", "system")
+                        addProperty("content", systemContent)
+                    })
+                    add(JsonObject().apply {
+                        addProperty("role", "user")
+                        add("content", com.google.gson.JsonArray().apply {
+                            userParts.forEach { add(it) }
+                        })
+                    })
+                })
+                addProperty("max_tokens", maxTokens)
+                addProperty("temperature", temperature)
+                addProperty("stream", false)
+            }.toString()
+
+            val request = Request.Builder()
+                .url(BASE_URL)
+                .addHeader("Authorization", "Bearer $apiKey")
+                .addHeader("Content-Type", "application/json")
+                .post(requestBodyJson.toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val responseBody = response.body?.string()
+                if (response.isSuccessful && responseBody != null) {
+                    val root = gson.fromJson(responseBody, JsonObject::class.java)
+                    val choices = root.getAsJsonArray("choices") ?: throw Exception("Invalid API Response Structure")
+                    if (choices.size() == 0) throw Exception("AI Refused to answer or Error")
+                    return choices.get(0).asJsonObject
+                        .getAsJsonObject("message")?.get("content")?.asString
+                        ?: throw Exception("Empty AI content")
+                }
+
+                Log.e("NvidiaService", "API Failure ($model): HTTP ${response.code}")
+                val err = Exception("API Error ${response.code}: ${responseBody ?: "Unknown error"}")
+                lastError = err
+                // Retry with fallback model only if the model endpoint itself is gone/not found
+                if (response.code != 404 && response.code != 410) {
+                    throw err
+                }
+            }
+        }
+        throw lastError ?: Exception("All NVIDIA vision models failed")
+    }
+
+    private fun parseResponse(content: String, isFemale: Boolean): FaceAnalysisResult {
         Log.d("NvidiaService", "Raw AI Content Trace: $content")
 
         val jsonRegex = Regex("\\{[\\s\\S]*\\}", RegexOption.DOT_MATCHES_ALL)
@@ -236,38 +261,27 @@ Schema:
             Return ONLY raw JSON: { "suitabilityScore": <float>, "faceShape": <string>, "verdict": <string>, "stylingTips": [<string>] }
         """.trimIndent()
 
-        val requestBodyJson = JsonObject().apply {
-            addProperty("model", MODEL)
-            add("messages", com.google.gson.JsonArray().apply {
-                add(JsonObject().apply { addProperty("role", "system"); addProperty("content", prompt) })
-                add(JsonObject().apply { 
-                    addProperty("role", "user")
-                    add("content", com.google.gson.JsonArray().apply {
-                        add(JsonObject().apply { 
-                            addProperty("type", "image_url")
-                            add("image_url", JsonObject().apply { addProperty("url", "data:image/jpeg;base64,$base64Image"); addProperty("detail", "low") })
-                        })
-                        add(JsonObject().apply { addProperty("type", "text"); addProperty("text", "Evaluate $hairstyleName hairstyle.") })
-                    })
+        val userParts = listOf(
+            JsonObject().apply {
+                addProperty("type", "image_url")
+                add("image_url", JsonObject().apply {
+                    addProperty("url", "data:image/jpeg;base64,$base64Image")
+                    addProperty("detail", "low")
                 })
-            })
-            addProperty("max_tokens", 512)
-            addProperty("temperature", 0.2)
-        }.toString()
+            },
+            JsonObject().apply {
+                addProperty("type", "text")
+                addProperty("text", "Evaluate $hairstyleName hairstyle.")
+            }
+        )
 
-        val request = Request.Builder()
-            .url(BASE_URL)
-            .addHeader("Authorization", "Bearer $apiKey")
-            .post(requestBodyJson.toRequestBody("application/json".toMediaType()))
-            .build()
-
-        val response = client.newCall(request).execute()
-        val responseBody = response.body?.string() ?: throw Exception("Empty response")
-        if (!response.isSuccessful) throw Exception("API Error ${response.code}")
-
-        val root = gson.fromJson(responseBody, JsonObject::class.java)
-        val content = root.getAsJsonArray("choices").get(0).asJsonObject
-            .getAsJsonObject("message").get("content").asString
+        val content = executeVisionChat(
+            apiKey = apiKey,
+            systemContent = prompt,
+            userParts = userParts,
+            maxTokens = 512,
+            temperature = 0.2
+        )
 
         val jsonMatch = Regex("\\{[\\s\\S]*\\}").find(content) ?: throw Exception("No JSON")
         val parsed = gson.fromJson(jsonMatch.value.trim(), JsonObject::class.java)

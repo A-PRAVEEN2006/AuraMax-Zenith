@@ -623,29 +623,50 @@ fun CameraScreen(viewModel: AuraViewModel, onBack: () -> Unit) {
             })
     }
 
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+
+    LaunchedEffect(lensFacing, previewViewRef) {
+        val pv = previewViewRef ?: return@LaunchedEffect
+        cameraProviderFuture.addListener({
+            val cp = cameraProviderFuture.get()
+            val prev = Preview.Builder().build().also { it.setSurfaceProvider(pv.surfaceProvider) }
+            val isFront = lensFacing == CameraSelector.LENS_FACING_FRONT
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .build().also {
+                    it.setAnalyzer(analysisExecutor) { proxy ->
+                        faceLandmarkerHelper.detectLiveStream(proxy, isFront)
+                    }
+                }
+            try {
+                cp.unbindAll()
+                cp.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.Builder().requireLensFacing(lensFacing).build(),
+                    prev,
+                    analysis
+                )
+            } catch (e: Exception) {
+                Log.e("CameraScreen", "Bind failed", e)
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
-                val pv = PreviewView(ctx); previewViewRef = pv
-                val bg = Executors.newSingleThreadExecutor()
-                cameraProviderFuture.addListener({
-                    val cp = cameraProviderFuture.get()
-                    val prev = Preview.Builder().build().also { it.setSurfaceProvider(pv.surfaceProvider) }
-                    val analysis = ImageAnalysis.Builder()
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                        .build().also { it.setAnalyzer(bg) { proxy -> faceLandmarkerHelper.detectLiveStream(proxy, true) } }
-                    try { cp.unbindAll(); cp.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lensFacing).build(), prev, analysis) }
-                    catch (e: Exception) { Log.e("CameraScreen", "Bind failed", e) }
-                }, ContextCompat.getMainExecutor(ctx)); pv
+                PreviewView(ctx).also { previewViewRef = it }
             },
             modifier = Modifier.fillMaxSize()
         )
 
         // Landmark dots
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val isFront = lensFacing == CameraSelector.LENS_FACING_FRONT
             landmarkerResultCache?.results?.faceLandmarks()?.firstOrNull()?.forEach { lm ->
-                drawCircle(color = ElectricCyan.copy(alpha = 0.7f), radius = 2.5f, center = Offset((1f - lm.x()) * size.width, lm.y() * size.height))
+                val x = if (isFront) (1f - lm.x()) * size.width else lm.x() * size.width
+                drawCircle(color = ElectricCyan.copy(alpha = 0.7f), radius = 2.5f, center = Offset(x, lm.y() * size.height))
             }
         }
 
@@ -1042,9 +1063,7 @@ fun ResultsScreen(viewModel: AuraViewModel, onRescan: () -> Unit) {
                         var cardBitmap by remember { mutableStateOf<Bitmap?>(null) }
                         
                         LaunchedEffect(r, photo) {
-                            if (photo != null) {
-                                cardBitmap = generateGodTierCardBitmap(context, r, lang, photo)
-                            }
+                            cardBitmap = generateGodTierCardBitmap(context, r, lang, photo)
                         }
 
                         if (cardBitmap != null) {
@@ -1126,7 +1145,7 @@ fun generateGodTierCardBitmap(
     context: android.content.Context,
     r: FaceAnalysisResult,
     lang: Language,
-    photo: Bitmap
+    photo: Bitmap?
 ): Bitmap {
     val width = 800
     val height = 1200
@@ -1170,17 +1189,26 @@ fun generateGodTierCardBitmap(
     val photoSize = 400
     val photoLeft = (width - photoSize) / 2
     val photoTop = 220
-    val roundedPhoto = Bitmap.createBitmap(photoSize, photoSize, Bitmap.Config.ARGB_8888)
-    val photoCanvas = android.graphics.Canvas(roundedPhoto)
-    val photoPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    photoCanvas.drawCircle((photoSize / 2).toFloat(), (photoSize / 2).toFloat(), (photoSize / 2).toFloat(), photoPaint)
-    photoPaint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
-    
-    val srcRect = android.graphics.Rect(0, 0, photo.width, photo.height)
-    val destRect = android.graphics.Rect(0, 0, photoSize, photoSize)
-    photoCanvas.drawBitmap(photo, srcRect, destRect, photoPaint)
-    
-    canvas.drawBitmap(roundedPhoto, photoLeft.toFloat(), photoTop.toFloat(), null)
+    if (photo != null) {
+        val roundedPhoto = Bitmap.createBitmap(photoSize, photoSize, Bitmap.Config.ARGB_8888)
+        val photoCanvas = android.graphics.Canvas(roundedPhoto)
+        val photoPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        photoCanvas.drawCircle((photoSize / 2).toFloat(), (photoSize / 2).toFloat(), (photoSize / 2).toFloat(), photoPaint)
+        photoPaint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+
+        val srcRect = android.graphics.Rect(0, 0, photo.width, photo.height)
+        val destRect = android.graphics.Rect(0, 0, photoSize, photoSize)
+        photoCanvas.drawBitmap(photo, srcRect, destRect, photoPaint)
+
+        canvas.drawBitmap(roundedPhoto, photoLeft.toFloat(), photoTop.toFloat(), null)
+    } else {
+        paint.color = android.graphics.Color.parseColor("#161618")
+        canvas.drawCircle((width / 2).toFloat(), (photoTop + photoSize / 2).toFloat(), (photoSize / 2).toFloat(), paint)
+        paint.color = android.graphics.Color.parseColor("#00FFFF")
+        paint.textSize = 72f
+        paint.textAlign = android.graphics.Paint.Align.CENTER
+        canvas.drawText("ZEN", (width / 2).toFloat(), (photoTop + photoSize / 2 + 24).toFloat(), paint)
+    }
     
     // Tier Badge
     paint.color = android.graphics.Color.parseColor("#8A2BE2")
@@ -1202,14 +1230,14 @@ fun generateGodTierCardBitmap(
     canvas.drawText(tier, (width / 2).toFloat(), (photoTop + photoSize + 10).toFloat(), paint)
     
     // Overall Score Text
-    paint.textSize = 100f
+    paint.textSize = 96f
     paint.isFakeBoldText = true
     paint.color = android.graphics.Color.WHITE
-    canvas.drawText(String.format("%.1f", r.overallScore), (width / 2).toFloat(), 800f, paint)
+    canvas.drawText(String.format("%.1f", r.overallScore), (width / 2).toFloat(), 740f, paint)
     
-    paint.textSize = 30f
+    paint.textSize = 28f
     paint.color = android.graphics.Color.parseColor("#00FFFF")
-    canvas.drawText("OVERALL AURA", (width / 2).toFloat(), 850f, paint)
+    canvas.drawText("OVERALL AURA", (width / 2).toFloat(), 785f, paint)
 
     // 2-Column Metrics Grid
     val isFemale = r.beautyScore > r.masculinityScore
@@ -1234,10 +1262,11 @@ fun generateGodTierCardBitmap(
     }
     
     paint.textAlign = android.graphics.Paint.Align.LEFT
-    val startY = 920f
-    val rowHeight = 100f
-    val colWidth = 450f
-    val leftPadding = 80f
+    val startY = 850f
+    val rowHeight = 95f
+    val colWidth = 360f
+    val leftPadding = 70f
+    val barWidth = 280f
 
     metrics.forEachIndexed { i, (label, score) ->
         val row = i / 2
@@ -1246,29 +1275,29 @@ fun generateGodTierCardBitmap(
         val y = startY + (row * rowHeight)
         
         // Label
-        paint.textSize = 24f
+        paint.textSize = 22f
         paint.color = android.graphics.Color.GRAY
         canvas.drawText(label.uppercase(), x, y, paint)
         
         // Score
-        paint.textSize = 36f
+        paint.textSize = 34f
         paint.color = android.graphics.Color.WHITE
-        canvas.drawText(String.format("%.1f", score), x, y + 45f, paint)
+        canvas.drawText(String.format("%.1f", score), x, y + 40f, paint)
         
         // Mini Bar
-        val barY = y + 65f
+        val barY = y + 56f
         paint.color = android.graphics.Color.parseColor("#222222")
-        canvas.drawRect(x, barY, x + 300f, barY + 10f, paint)
+        canvas.drawRect(x, barY, x + barWidth, barY + 10f, paint)
         
         paint.color = if (i % 2 == 0) android.graphics.Color.parseColor("#CCFF00") else android.graphics.Color.parseColor("#8A2BE2")
-        canvas.drawRect(x, barY, x + (300f * (score / 10f)), barY + 10f, paint)
+        canvas.drawRect(x, barY, x + (barWidth * (score / 10f).coerceIn(0f, 1f)), barY + 10f, paint)
     }
 
     // Bottom Branding
     paint.textAlign = android.graphics.Paint.Align.CENTER
     paint.color = android.graphics.Color.GRAY
-    paint.textSize = 22f
-    canvas.drawText("AURA-MAX ZENITH • AI FACIAL ANALYSIS", (width / 2).toFloat(), 1250f, paint)
+    paint.textSize = 20f
+    canvas.drawText("AURA-MAX ZENITH • AI FACIAL ANALYSIS", (width / 2).toFloat(), 1165f, paint)
     
     return bitmap
 }

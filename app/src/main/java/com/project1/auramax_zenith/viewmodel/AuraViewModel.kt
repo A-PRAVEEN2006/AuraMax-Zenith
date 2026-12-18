@@ -92,6 +92,44 @@ class AuraViewModel : ViewModel() {
         sideBitmap = null
     }
 
+    private fun saveScanToHistory(context: Context, gender: Gender, result: FaceAnalysisResult) {
+        val scanRecord = com.project1.auramax_zenith.db.ScanHistory(
+            gender = gender.name,
+            overallScore = result.overallScore,
+            potentialScore = result.potentialScore,
+            jawlineScore = result.jawlineScore,
+            cheekbonesScore = result.cheekbonesScore,
+            masculinityScore = result.masculinityScore,
+            beautyScore = result.beautyScore,
+            skinQualityScore = result.skinQualityScore,
+            hairQualityScore = result.hairQualityScore,
+            adviceJson = com.google.gson.Gson().toJson(result.adviceMap)
+        )
+        com.project1.auramax_zenith.db.DatabaseHelper(context).insertScan(scanRecord)
+    }
+
+    fun loadHistoryScan(scan: com.project1.auramax_zenith.db.ScanHistory) {
+        val adviceType = object : com.google.gson.reflect.TypeToken<Map<String, List<String>>>() {}.type
+        val adviceMap: Map<String, List<String>> = try {
+            com.google.gson.Gson().fromJson(scan.adviceJson, adviceType) ?: emptyMap()
+        } catch (_: Exception) {
+            emptyMap()
+        }
+        _currentGender.value = try { Gender.valueOf(scan.gender) } catch (_: Exception) { Gender.MALE }
+        clearBitmaps()
+        _faceResults.value = FaceAnalysisResult(
+            overallScore = scan.overallScore,
+            potentialScore = scan.potentialScore,
+            jawlineScore = scan.jawlineScore,
+            cheekbonesScore = scan.cheekbonesScore,
+            masculinityScore = scan.masculinityScore,
+            beautyScore = scan.beautyScore,
+            skinQualityScore = scan.skinQualityScore,
+            hairQualityScore = scan.hairQualityScore,
+            adviceMap = adviceMap
+        )
+    }
+
     fun initiateScan(context: Context) {
         val fBitmap = frontBitmap
         val sBitmap = sideBitmap
@@ -119,47 +157,38 @@ class AuraViewModel : ViewModel() {
                 val apiKey = BuildConfig.NVIDIA_API_KEY
 
                 if (apiKey.isBlank() || apiKey == "PASTE_YOUR_NEW_KEY_HERE") {
-                    withContext(Dispatchers.Main) {
-                        _errorMessage.value = "Secure API key not found. Check local.properties."
-                        _isScanning.value = false
-                    }
-                    return@launch
+                    throw Exception("NVIDIA API key not configured")
                 }
 
                 updateStatus("Uploading facial biometrics...")
-                val result = NvidiaService.analyze(fBitmap!!, sBitmap, apiKey, gender)
+                val result = NvidiaService.analyze(fBitmap, sBitmap, apiKey, gender)
                 updateStatus("Finalizing neural diagnostics...")
-
-                val scanRecord = com.project1.auramax_zenith.db.ScanHistory(
-                    gender = gender.name,
-                    overallScore = result.overallScore,
-                    potentialScore = result.potentialScore,
-                    jawlineScore = result.jawlineScore,
-                    cheekbonesScore = result.cheekbonesScore,
-                    masculinityScore = result.masculinityScore,
-                    beautyScore = result.beautyScore,
-                    skinQualityScore = result.skinQualityScore,
-                    hairQualityScore = result.hairQualityScore,
-                    adviceJson = com.google.gson.Gson().toJson(result.adviceMap)
-                )
-                com.project1.auramax_zenith.db.DatabaseHelper(context).insertScan(scanRecord)
+                saveScanToHistory(context, gender, result)
 
                 withContext(Dispatchers.Main) {
                     _faceResults.value = result
                     _isScanning.value = false
+                    updateStatus(null)
                 }
             } catch (e: Exception) {
-                // FALLBACK: Use offline geometric FaceMath if AI fails
-                val fallbackResult = com.project1.auramax_zenith.analyzer.FaceMath.analyze(currentLandmarks, gender)
+                // FALLBACK: Use offline geometric FaceMath if online AI is unavailable or fails
+                updateStatus("Running offline geometric diagnostics...")
+                val landmarks = currentLandmarks.ifEmpty {
+                    com.project1.auramax_zenith.analyzer.FaceLandmarkerHelper.detectSingleImage(context, fBitmap)
+                }
+                val fallbackResult = com.project1.auramax_zenith.analyzer.FaceMath.analyze(landmarks, gender)
                 if (fallbackResult.overallScore > 0f) {
+                    saveScanToHistory(context, gender, fallbackResult)
                     withContext(Dispatchers.Main) {
                         _faceResults.value = fallbackResult
                         _isScanning.value = false
+                        updateStatus(null)
                     }
                 } else {
                     withContext(Dispatchers.Main) {
-                        _errorMessage.value = "AI Network Error: ${e.message}"
+                        _errorMessage.value = "Analysis Error: ${e.message}"
                         _isScanning.value = false
+                        updateStatus(null)
                     }
                 }
             }
@@ -184,12 +213,16 @@ class AuraViewModel : ViewModel() {
 
     fun analyzeHairstyle(context: Context, bitmap: Bitmap, styleName: String) {
         if (_isHairstyleScanning.value) return
+        _errorMessage.value = null
         _isHairstyleScanning.value = true
         _hairstyleResult.value = null
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val apiKey = BuildConfig.NVIDIA_API_KEY
+                if (apiKey.isBlank() || apiKey == "PASTE_YOUR_NEW_KEY_HERE") {
+                    throw Exception("Secure API key not found. Check local.properties.")
+                }
                 updateStatus("Analyzing face structure for $styleName...")
                 
                 kotlinx.coroutines.coroutineScope {
@@ -214,6 +247,7 @@ class AuraViewModel : ViewModel() {
                 withContext(Dispatchers.Main) {
                     _errorMessage.value = "Hairstyle AI Error: ${e.message}"
                     _isHairstyleScanning.value = false
+                    updateStatus(null)
                 }
             }
         }

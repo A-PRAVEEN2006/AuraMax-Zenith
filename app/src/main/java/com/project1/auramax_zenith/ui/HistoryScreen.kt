@@ -30,10 +30,15 @@ import com.project1.auramax_zenith.viewmodel.Language
 @Composable
 fun HistoryScreen(viewModel: AuraViewModel) {
     val context = LocalContext.current
-    val dbHelper = remember { DatabaseHelper(context) }
-    val scans by dbHelper.getAllScansFlow().collectAsState(initial = emptyList())
+    val scans by DatabaseHelper._scansFlow.collectAsState()
     val lang by viewModel.currentLanguage.collectAsState()
     var showLangDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            DatabaseHelper(context).getAllScansFlow()
+        }
+    }
 
     if (showLangDialog) {
         AlertDialog(
@@ -120,6 +125,7 @@ fun HistoryScreen(viewModel: AuraViewModel) {
                                     .clip(RoundedCornerShape(24.dp))
                                     .background(Color(0xFF0D0D0D))
                                     .border(1.dp, Brush.horizontalGradient(listOf(NeonPurple.copy(0.2f), ElectricCyan.copy(0.2f))), RoundedCornerShape(24.dp))
+                                    .clickable { viewModel.loadHistoryScan(scan) }
                                     .padding(20.dp)
                             ) {
                                 Row(

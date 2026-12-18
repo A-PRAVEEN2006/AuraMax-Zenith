@@ -2,11 +2,13 @@ package com.project1.auramax_zenith.analyzer
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.os.SystemClock
 import android.util.Log
 import androidx.camera.core.ImageProxy
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.framework.image.MPImage
+import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
@@ -49,20 +51,25 @@ class FaceLandmarkerHelper(
     }
 
     fun detectLiveStream(imageProxy: ImageProxy, isFrontCamera: Boolean) {
-        if (faceLandmarker == null) return
+        if (faceLandmarker == null) {
+            imageProxy.close()
+            return
+        }
 
         val frameTime = SystemClock.uptimeMillis()
-        val bitmapBuffer = imageProxy.toBitmap() // Get bitmap
-        
-        // Let's manually rotate the bitmap buffer or pass the rotation to MediaPipe if supported.
-        // Actually, MediaPipe can handle rotation via ImageProcessingOptions, but currently we just set the image correctly or deal with it.
-        // To keep this incredibly simple, we will just pass the basic image and handle basic rotation if needed.
-        // We close the imageProxy here.
+        val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+        val bitmapBuffer = imageProxy.toBitmap()
         imageProxy.close()
-        
-        val mpImage = BitmapImageBuilder(bitmapBuffer).build()
-        // Wait, what if we just use ImageProxy directly?
-        
+
+        val rotatedBitmap = if (rotationDegrees != 0) {
+            val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+            Bitmap.createBitmap(bitmapBuffer, 0, 0, bitmapBuffer.width, bitmapBuffer.height, matrix, true)
+        } else {
+            bitmapBuffer
+        }
+
+        val mpImage = BitmapImageBuilder(rotatedBitmap).build()
+
         try {
             faceLandmarker?.detectAsync(mpImage, frameTime)
         } catch (e: Exception) {
@@ -90,6 +97,27 @@ class FaceLandmarkerHelper(
         const val MinFaceTrackingConfidence = 0.5f
         const val MinFacePresenceConfidence = 0.5f
         const val MaxNumFaces = 1
+
+        fun detectSingleImage(context: Context, bitmap: Bitmap): List<NormalizedLandmark> {
+            return try {
+                val baseOptions = BaseOptions.builder().setModelAssetPath("face_landmarker.task").build()
+                val options = FaceLandmarker.FaceLandmarkerOptions.builder()
+                    .setBaseOptions(baseOptions)
+                    .setMinFaceDetectionConfidence(MinFaceDetectionConfidence)
+                    .setMinFacePresenceConfidence(MinFacePresenceConfidence)
+                    .setNumFaces(1)
+                    .setRunningMode(RunningMode.IMAGE)
+                    .build()
+
+                FaceLandmarker.createFromOptions(context, options).use { landmarker ->
+                    val mpImage = BitmapImageBuilder(bitmap).build()
+                    landmarker.detect(mpImage).faceLandmarks().firstOrNull() ?: emptyList()
+                }
+            } catch (e: Exception) {
+                Log.e("FaceLandmarkerHelper", "Single image detection failed", e)
+                emptyList()
+            }
+        }
     }
 
     data class ResultBundle(
